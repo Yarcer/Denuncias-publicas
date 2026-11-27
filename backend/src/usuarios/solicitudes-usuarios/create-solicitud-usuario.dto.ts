@@ -32,6 +32,9 @@ export class CreateSolicitudUsuarioDto {
   @IsNotEmpty()
   @MaxLength(100)
   entityName!: string;
+
+  @IsIn(['FUNCIONARIO', 'FUNCIONARIO_ADMINISTRADOR'])
+  requestedRole!: 'FUNCIONARIO' | 'FUNCIONARIO_ADMINISTRADOR';
 }
 
 export class ReviewSolicitudUsuarioDto {

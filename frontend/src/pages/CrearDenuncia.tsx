@@ -345,8 +345,8 @@ function CrearDenuncia() {
       !categoriaId ||
       !subcategoria ||
       !descripcion ||
-      !latitud ||
-      !longitud
+      latitud === null ||
+      longitud === null
     ) {
       setError('Completá todos los campos obligatorios.')
       return

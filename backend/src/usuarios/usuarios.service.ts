@@ -15,6 +15,10 @@ const administrativeRoles: Role[] = [
   Role.FUNCIONARIO,
   Role.FUNCIONARIO_ADMINISTRADOR,
 ];
+const administrativeVisibleRoles: Role[] = [
+  ...administrativeRoles,
+  Role.SUPERADMINISTRADOR,
+];
 const administrativeOrganizations = [
   'Intendencia',
   'OSE',
@@ -34,7 +38,7 @@ export class UsuariosService {
     this.assertAdministrator(actor);
     const groups = await this.prisma.user.groupBy({
       by: ['role', 'status', 'entityName'],
-      where: { role: { in: administrativeRoles }, isAnonymous: false },
+      where: { role: { in: administrativeVisibleRoles }, isAnonymous: false },
       _count: { _all: true },
       orderBy: [{ role: 'asc' }, { entityName: 'asc' }, { status: 'asc' }],
     });

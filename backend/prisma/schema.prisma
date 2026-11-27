@@ -168,6 +168,7 @@ model AdministrativeUserRequest {
   passwordHash String?
   firstName    String?
   lastName     String?
+  requestedRole Role                       @default(FUNCIONARIO)
   entityName   String
   jurisdiction String?
   status       AdministrativeRequestStatus @default(PENDIENTE)

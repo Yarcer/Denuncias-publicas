@@ -27,6 +27,7 @@ import { AssignReportDto, ManageReportDto } from './dto/manage-report.dto';
 import { Throttle } from '@nestjs/throttler';
 import { ReportStatus } from '@prisma/client';
 import { TurnstileService } from '../common/services/turnstile.service';
+import { CreateCommentDto } from './dto/comment.dto';
 
 type AuthenticatedRequest = Request & {
   user: { sub: string; role: string; email?: string };
@@ -150,6 +151,16 @@ export class DenunciasController {
     @UploadedFile() file: { buffer: Buffer; mimetype: string; size: number },
   ) {
     return this.denunciasService.uploadEvidence(id, req.user, file);
+  }
+
+  @Post(':id/comentarios')
+  @UseGuards(AuthGuard('jwt'))
+  addComment(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: CreateCommentDto,
+  ) {
+    return this.denunciasService.addComment(id, req.user, dto);
   }
 
   @Patch(':id/archivar')

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 
@@ -6,8 +6,9 @@ import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 export class CategoriasService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll() {
+  async findAll(includeInactive = false) {
     const items = await this.prisma.category.findMany({
+      where: includeInactive ? {} : { active: true },
       orderBy: { name: 'asc' },
     });
     return { items, count: items.length };
@@ -30,6 +31,12 @@ export class CategoriasService {
   }
 
   async remove(id: string) {
+    const usage = await this.prisma.report.count({ where: { categoryId: id } });
+    if (usage > 0) {
+      throw new BadRequestException(
+        'La categoría no se puede eliminar porque tiene reportes asociados',
+      );
+    }
     await this.prisma.category.delete({ where: { id } });
     return { id, deleted: true };
   }

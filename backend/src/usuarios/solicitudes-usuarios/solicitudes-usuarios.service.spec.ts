@@ -11,8 +11,9 @@ describe('SolicitudesUsuariosService', () => {
           id: 'manager-id',
           role: Role.FUNCIONARIO_ADMINISTRADOR,
           status: 'ACTIVO',
-          entityName: 'Municipalidad Demo',
+          entityName: 'OSE',
           jurisdiction: 'Melo',
+          requestedRole: Role.FUNCIONARIO,
         }),
         findFirst: jest.fn().mockResolvedValue(null),
       },
@@ -28,6 +29,7 @@ describe('SolicitudesUsuariosService', () => {
       firstName: 'Funcionario',
       lastName: 'Demo',
       entityName: 'OSE',
+      requestedRole: 'FUNCIONARIO',
     });
 
     expect(createRequest).toHaveBeenCalledWith(
@@ -59,6 +61,7 @@ describe('SolicitudesUsuariosService', () => {
     lastName: 'Demo',
     entityName: 'Municipalidad Demo',
     jurisdiction: 'Melo',
+    requestedRole: Role.FUNCIONARIO,
     status: AdministrativeRequestStatus.PENDIENTE,
   };
 

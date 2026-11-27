@@ -11,8 +11,11 @@ import { CategoriasModule } from './categorias/categorias.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import configuration from './config/configurations';
 import { validate } from './config/env.validation';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
 
 @Module({
+  controllers: [AppController],
   imports: [
     // Configuración global
     ConfigModule.forRoot({
@@ -40,6 +43,7 @@ import { validate } from './config/env.validation';
     UsuariosModule,
   ],
   providers: [
+    AppService,
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],

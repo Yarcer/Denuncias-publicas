@@ -3,9 +3,11 @@ import {
   Controller,
   Delete,
   Get,
+  Query,
   Param,
   Patch,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -13,6 +15,11 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { CategoriasService } from './categorias.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
+import type { Request } from 'express';
+
+type AuthenticatedRequest = Request & {
+  user: { role: string };
+};
 
 @Controller('categorias')
 export class CategoriasController {
@@ -20,8 +27,13 @@ export class CategoriasController {
 
   @Get()
   @UseGuards(AuthGuard('jwt'))
-  findAll() {
-    return this.categoriasService.findAll();
+  findAll(
+    @Req() req: AuthenticatedRequest,
+    @Query('includeInactive') includeInactive?: string,
+  ) {
+    return this.categoriasService.findAll(
+      req.user.role === 'SUPERADMINISTRADOR' && includeInactive === 'true',
+    );
   }
 
   @Get(':id')

@@ -1,42 +1,20 @@
-## Description
+## API
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+API NestJS de Denuncias Públicas.
 
-## Project setup
-
-```bash
-$ pnpm install
+```powershell
+pnpm install
+pnpm --dir backend start:dev
 ```
 
-## Compile and run the project
+La API local está disponible en `http://localhost:3000/api`.
 
-```bash
-# development
-$ pnpm run start
+## Pruebas
 
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+```powershell
+pnpm --dir backend test
+pnpm --dir backend test:e2e
+pnpm --dir backend build
 ```
 
-## Run tests
-
-```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
-```
-
-## Deployment
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
+Consulta la guía principal del proyecto en `../README.md` y la publicación en `../DEPLOYMENT.md`.

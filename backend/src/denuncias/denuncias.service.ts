@@ -9,8 +9,6 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   Prisma,
   ReportPriority,
@@ -27,6 +25,8 @@ import {
 } from './dto/manage-report.dto';
 import { determineReportPriority } from './report-priority';
 import { IpAbuseProtectionService } from '../common/services/ip-abuse-protection.service';
+import { EvidenceStorageService } from './evidence-storage.service';
+import { CreateCommentDto } from './dto/comment.dto';
 
 type UploadedImage = {
   buffer: Buffer;
@@ -111,6 +111,8 @@ export class DenunciasService {
     private readonly prisma: PrismaService,
     @Optional()
     private readonly ipAbuseProtection?: IpAbuseProtectionService,
+    @Optional()
+    private readonly evidenceStorage?: EvidenceStorageService,
   ) { }
 
   private readonly organizations: Record<CreateReportDto['type'], string> = {
@@ -160,6 +162,15 @@ export class DenunciasService {
               select: { comment: true },
               orderBy: { createdAt: 'desc' as const },
               take: 1,
+            },
+            comments: {
+              where: { isInternal: false },
+              include: {
+                user: {
+                  select: { firstName: true, lastName: true, email: true },
+                },
+              },
+              orderBy: { createdAt: 'asc' as const },
             },
           }
           : {}),
@@ -294,7 +305,7 @@ export class DenunciasService {
           },
         }
         : status
-          ? { status: status as ReportStatus, archivedAt: null }
+          ? { status: status as ReportStatus }
           : {
             status: { notIn: terminalStatuses },
             archivedAt: null,
@@ -559,18 +570,19 @@ export class DenunciasService {
           ? 'png'
           : 'webp';
     const filename = `${randomUUID()}.${extension}`;
-    const directory = join(process.cwd(), 'uploads', 'reports');
-    const filepath = join(directory, filename);
-
-    await mkdir(directory, { recursive: true });
-    await writeFile(filepath, file.buffer);
+    if (!this.evidenceStorage) {
+      throw new ServiceUnavailableException(
+        'El almacenamiento de evidencias no está configurado',
+      );
+    }
 
     try {
+      await this.evidenceStorage.put(filename, file.buffer, file.mimetype);
       return await this.prisma.evidence.create({
         data: { reportId: id, url: filename, type: file.mimetype },
       });
     } catch (error) {
-      await unlink(filepath);
+      await this.evidenceStorage.delete(filename).catch(() => undefined);
       throw error;
     }
   }
@@ -594,16 +606,17 @@ export class DenunciasService {
       throw new NotFoundException('Imagen no encontrada');
     }
 
-    const filepath = join(process.cwd(), 'uploads', 'reports', evidence.url);
+    if (!this.evidenceStorage) {
+      throw new ServiceUnavailableException(
+        'El almacenamiento de evidencias no está configurado',
+      );
+    }
 
-    try {
-      return {
-        buffer: await readFile(filepath),
-        type: evidence.type,
-      };
-    } catch {
+    const buffer = await this.evidenceStorage.get(evidence.url);
+    if (!buffer) {
       throw new NotFoundException('Archivo de imagen no encontrado');
     }
+    return { buffer, type: evidence.type };
   }
 
   async archive(id: string, user: AuthenticatedUser) {
@@ -907,6 +920,43 @@ export class DenunciasService {
     };
   }
 
+  async addComment(
+    id: string,
+    user: AuthenticatedUser,
+    dto: CreateCommentDto,
+  ) {
+    const report = await this.prisma.report.findUnique({
+      where: { id },
+      include: { category: true },
+    });
+    await this.assertCanAccess(report, user);
+
+    const isManagementComment = managementRoles.includes(user.role);
+    if (dto.isInternal && !isManagementComment) {
+      throw new ForbiddenException(
+        'Solo el personal puede crear comentarios internos',
+      );
+    }
+
+    return this.prisma.comment.create({
+      data: {
+        content: dto.content.trim(),
+        isInternal: isManagementComment && dto.isInternal === true,
+        reportId: id,
+        userId: user.sub,
+      },
+      include: {
+        user: {
+          select: {
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+    });
+  }
+
   async update(id: string, user: AuthenticatedUser, dto: UpdateReportDto) {
     const report = await this.prisma.report.findUnique({
       where: { id },
@@ -939,9 +989,19 @@ export class DenunciasService {
   }
 
   async remove(id: string, user: AuthenticatedUser) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findUnique({
+      where: { id },
+      include: { evidence: true },
+    });
     await this.assertCanAccess(report, user);
     await this.prisma.report.delete({ where: { id } });
+    if (this.evidenceStorage && report) {
+      await Promise.all(
+        report.evidence.map((item) =>
+          this.evidenceStorage?.delete(item.url).catch(() => undefined),
+        ),
+      );
+    }
     return { id, deleted: true };
   }
 

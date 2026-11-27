@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../lib/api'
 import { getApiErrorMessage } from '../lib/api-error'
+import { useAuthStore } from '../stores/auth-store'
 import './GestionUsuarios.css'
 
 type RequestStatus = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA'
@@ -12,6 +13,7 @@ type StaffRequest = {
   firstName: string | null
   lastName: string | null
   entityName: string
+  requestedRole: RequestedRole
   jurisdiction: string | null
   status: RequestStatus
   reviewComment: string | null
@@ -25,6 +27,7 @@ type StaffRequest = {
 }
 
 function SolicitudesFuncionarios({ isSuperAdmin }: { isSuperAdmin: boolean }) {
+  const entityName = useAuthStore((state) => state.user?.entityName)
   const [requests, setRequests] = useState<StaffRequest[]>([])
   const [form, setForm] = useState({
     email: '',
@@ -88,7 +91,8 @@ function SolicitudesFuncionarios({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         email: form.email.trim(),
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
-        entityName: targetEntityName,
+        entityName: targetEntityName || entityName || '',
+        requestedRole,
       })
       setForm({ email: '', password: '', firstName: '', lastName: '' })
       setTargetEntityName('')
@@ -160,13 +164,15 @@ function SolicitudesFuncionarios({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                 Organismo de destino
                 <select
                   required
-                  value={targetEntityName}
+                  value={targetEntityName || entityName || ''}
                   onChange={(event) => setTargetEntityName(event.target.value)}
                 >
-                  <option value="">Seleccioná un organismo</option>
-                  <option value="OSE">OSE</option>
-                  <option value="Intendencia">Intendencia</option>
-                  <option value="Policía Municipal">Policía Municipal</option>
+                  <option value="">Seleccioná tu organismo</option>
+                  {entityName ? (
+                    <option value={entityName}>{entityName}</option>
+                  ) : (
+                    <option value="" disabled>Organismo no configurado</option>
+                  )}
                 </select>
               </label>
 
@@ -254,6 +260,7 @@ function SolicitudesFuncionarios({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                   <tr>
                     <th>Funcionario</th>
                     <th>Ente</th>
+                    <th>Rol solicitado</th>
                     {isSuperAdmin && <th>Solicitante</th>}
                     <th>Estado</th>
                     {isSuperAdmin && <th>Acciones</th>}
@@ -269,6 +276,11 @@ function SolicitudesFuncionarios({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                       <td>
                         <strong>{request.entityName}</strong>
                         <span>{request.jurisdiction || 'Sin jurisdicción'}</span>
+                      </td>
+                      <td>
+                        {request.requestedRole === 'FUNCIONARIO_ADMINISTRADOR'
+                          ? 'Funcionario administrador'
+                          : 'Funcionario'}
                       </td>
                       {isSuperAdmin && (
                         <td>

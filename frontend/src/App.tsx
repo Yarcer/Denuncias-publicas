@@ -21,6 +21,7 @@ import puntoReporteLogo from './assets/puntoreporte-logo.png';
 import plazaConstitucionMelo from './assets/plaza-constitucion-melo.jpg';
 import PublicReportCategoryCarousel from './components/PublicReportCategoryCarousel';
 import TurnstileWidget from './components/TurnstileWidget';
+import GestionCategorias from './pages/GestionCategorias';
 
 type AuthRoute =
   | 'home'
@@ -48,6 +49,18 @@ type Report = {
   status: string;
   priority?: string;
   rejectionReason?: string | null;
+  publicMapConsent?: boolean;
+  category?: {
+    id: string;
+    name: string;
+    type: string;
+  };
+  comments?: Array<{
+    id: string;
+    content: string;
+    createdAt: string;
+    user: { firstName?: string | null; lastName?: string | null; email: string };
+  }>;
 };
 type ManagedReport = Report & {
   type?: string;
@@ -927,6 +940,63 @@ function ReportImage({
 
 }
 
+function ManagementHistory() {
+  const [items, setItems] = useState<Array<{
+    id: string;
+    fromStatus: string;
+    toStatus: string;
+    createdAt: string;
+    report: { id: string; title: string };
+    responsible: { firstName?: string | null; lastName?: string | null; email: string } | null;
+  }>>([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void api.get('/denuncias/gestion/historial')
+      .then((response) => {
+        if (active) setItems(response.data.data.items);
+      })
+      .catch((loadError: unknown) => {
+        if (active) setError(getApiErrorMessage(loadError, 'No se pudo cargar el historial.'));
+      });
+    return () => { active = false; };
+  }, []);
+
+  return (
+    <section className="admin-users-page">
+      <header className="admin-users-heading">
+        <div>
+          <h1>Historial de cambios</h1>
+          <p>Movimientos registrados en los reportes gestionados por los organismos.</p>
+        </div>
+      </header>
+      {error && <p className="admin-users-message admin-users-error" role="alert">{error}</p>}
+      <section className="admin-user-list">
+        {items.length === 0 ? (
+          <p className="admin-user-empty">No hay cambios registrados.</p>
+        ) : (
+          <div className="admin-user-table-wrap">
+            <table className="admin-user-table">
+              <thead><tr><th>Reporte</th><th>Cambio</th><th>Responsable</th><th>Fecha</th></tr></thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id}>
+                    <td><strong>{item.report.title}</strong><span>{formatReportIdentifier(item.report.id)}</span></td>
+                    <td>{item.fromStatus.replace(/_/g, ' ')} → {item.toStatus.replace(/_/g, ' ')}</td>
+                    <td>{item.responsible ? `${item.responsible.firstName ?? ''} ${item.responsible.lastName ?? ''}`.trim() || item.responsible.email : 'No disponible'}</td>
+                    <td>{new Date(item.createdAt).toLocaleString('es-UY')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </section>
+  );
+}
+
 function ManagementDashboard({
   isAdmin,
   isEntityAdmin,
@@ -948,7 +1018,7 @@ function ManagementDashboard({
   const [isSubmittingRejectionFor, setIsSubmittingRejectionFor] =
     useState<string | null>(null);
   const [managementView, setManagementView] = useState<
-    'home' | 'reports' | 'users' | 'create-user' | 'statistics' | 'requests'
+    'home' | 'reports' | 'users' | 'create-user' | 'statistics' | 'requests' | 'categories' | 'history'
   >('home');
   const [dateOrder, setDateOrder] = useState<'newest' | 'oldest'>('newest');
   const [dateFrom, setDateFrom] = useState('');
@@ -1384,6 +1454,20 @@ function ManagementDashboard({
                 >
                   <span aria-hidden="true">＋</span> Solicitudes de funcionarios
                 </button>
+                <button
+                  type="button"
+                  className={managementView === 'categories' ? 'admin-nav-active' : ''}
+                  onClick={() => setManagementView('categories')}
+                >
+                  <span aria-hidden="true">▦</span> Categorías
+                </button>
+                <button
+                  type="button"
+                  className={managementView === 'history' ? 'admin-nav-active' : ''}
+                  onClick={() => setManagementView('history')}
+                >
+                  <span aria-hidden="true">◷</span> Historial
+                </button>
               </>
             )}
             {isEntityAdmin && (
@@ -1432,6 +1516,16 @@ function ManagementDashboard({
                       <strong>Estadísticas</strong>
                       <small>Ver el resumen general de reportes.</small>
                     </button>
+                    <button type="button" onClick={() => setManagementView('categories')}>
+                      <span aria-hidden="true">▦</span>
+                      <strong>Categorías</strong>
+                      <small>Administrar el catálogo de reportes.</small>
+                    </button>
+                    <button type="button" onClick={() => setManagementView('history')}>
+                      <span aria-hidden="true">◷</span>
+                      <strong>Historial</strong>
+                      <small>Consultar cambios de gestión.</small>
+                    </button>
                   </>
                 ) : (
                   <>
@@ -1471,6 +1565,10 @@ function ManagementDashboard({
             </section>
           ) : managementView === 'requests' ? (
             <SolicitudesFuncionarios isSuperAdmin={isAdmin} />
+          ) : managementView === 'categories' && isAdmin ? (
+            <GestionCategorias />
+          ) : managementView === 'history' && isAdmin ? (
+            <ManagementHistory />
           ) : isAdmin ? (
             managementView === 'statistics' ? (
               <GeneralStatistics />
@@ -1578,8 +1676,11 @@ function ManagementDashboard({
                             <select value={filter} onChange={(event) => changeReportFilter(event.target.value)}>
                               <option value="active">Todas</option>
                               <option value="PENDIENTE">Pendientes</option>
+                              <option value="ASIGNADO">Asignadas</option>
+                              <option value="EN_REVISION">En revisión</option>
                               <option value="EN_PROCESO">En proceso</option>
                               <option value="RESUELTO">Resueltas</option>
+                              <option value="RECHAZADO">Denegadas</option>
                             </select>
                           </label>
                         )}
@@ -1900,6 +2001,8 @@ function App() {
   const [errorReportes, setErrorReportes] = useState('');
   const [vistaCiudadano, setVistaCiudadano] =
     useState<'crear' | 'reportes'>('crear');
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [commentSavingId, setCommentSavingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!menuCiudadanoAbierto) return;
@@ -1952,7 +2055,39 @@ function App() {
     } finally {
       setActualizandoReportes(false);
     }
-  }, []);
+  }, [user?.role]);
+
+  async function updatePublicMapConsent(id: string, publicMapConsent: boolean) {
+    try {
+      await api.patch(`/denuncias/${id}`, { publicMapConsent });
+      setReports((current) =>
+        current.map((report) =>
+          report.id === id ? { ...report, publicMapConsent } : report,
+        ),
+      );
+      setErrorReportes('');
+    } catch (updateError: unknown) {
+      setErrorReportes(
+        getApiErrorMessage(updateError, 'No se pudo actualizar el permiso del mapa.'),
+      );
+    }
+  }
+
+  async function addReportComment(id: string) {
+    const content = commentDrafts[id]?.trim();
+    if (!content) return;
+    setCommentSavingId(id);
+    try {
+      await api.post(`/denuncias/${id}/comentarios`, { content });
+      await cargarDatos();
+      setCommentDrafts((current) => ({ ...current, [id]: '' }));
+      setErrorReportes('');
+    } catch (commentError: unknown) {
+      setErrorReportes(getApiErrorMessage(commentError, 'No se pudo agregar el comentario.'));
+    } finally {
+      setCommentSavingId(null);
+    }
+  }
 
   useEffect(() => {
     if (user?.role !== 'CIUDADANO') return;
@@ -2055,6 +2190,14 @@ function App() {
       setAnonymousLoginLoading(false);
       setTurnstileToken('');
       setTurnstileResetVersion((version) => version + 1);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await api.post('/auth/logout');
+    } finally {
+      clearSession();
     }
   }
 
@@ -2476,7 +2619,7 @@ function App() {
         isAdmin={user.role === 'SUPERADMINISTRADOR'}
         isEntityAdmin={user.role === 'FUNCIONARIO_ADMINISTRADOR'}
         currentUserId={user.id}
-        onLogout={clearSession}
+        onLogout={() => void handleLogout()}
       />
     );
   }
@@ -2561,7 +2704,7 @@ function App() {
                   type="button"
                   onClick={() => {
                     setMenuCuentaAbierto(false);
-                    clearSession();
+                    void handleLogout();
                   }}
                 >
                   Cerrar sesión
@@ -2639,6 +2782,57 @@ function App() {
                   >
                     {item.status.toLowerCase().replace(/_/g, ' ')}
                   </span>
+                  {item.publicMapConsent !== undefined &&
+                    ['Infraestructura', 'Limpieza', 'Saneamiento'].includes(
+                      item.category?.name ?? '',
+                    ) && (
+                    <button
+                      type="button"
+                      className="report-map-consent-toggle"
+                      onClick={() =>
+                        void updatePublicMapConsent(item.id, !item.publicMapConsent)
+                      }
+                    >
+                      {item.publicMapConsent
+                        ? 'Retirar permiso del mapa'
+                        : 'Permitir publicación en el mapa'}
+                    </button>
+                  )}
+                  <div className="report-comments">
+                    <strong>Comentarios</strong>
+                    {(item.comments ?? []).length === 0 ? (
+                      <p>Todavía no hay comentarios públicos.</p>
+                    ) : (
+                      (item.comments ?? []).map((comment) => (
+                        <article key={comment.id}>
+                          <span>
+                            {`${comment.user.firstName ?? ''} ${comment.user.lastName ?? ''}`.trim() || comment.user.email}
+                          </span>
+                          <p>{comment.content}</p>
+                        </article>
+                      ))
+                    )}
+                    <form onSubmit={(event) => {
+                      event.preventDefault();
+                      void addReportComment(item.id);
+                    }}>
+                      <input
+                        value={commentDrafts[item.id] ?? ''}
+                        maxLength={1000}
+                        onChange={(event) =>
+                          setCommentDrafts((current) => ({
+                            ...current,
+                            [item.id]: event.target.value,
+                          }))
+                        }
+                        placeholder="Agregar un comentario"
+                        aria-label="Agregar un comentario"
+                      />
+                      <button type="submit" disabled={commentSavingId === item.id}>
+                        {commentSavingId === item.id ? 'Enviando…' : 'Enviar'}
+                      </button>
+                    </form>
+                  </div>
                 </article>
               ))
             )}

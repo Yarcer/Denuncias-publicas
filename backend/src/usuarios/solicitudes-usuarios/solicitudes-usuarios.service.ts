@@ -19,6 +19,7 @@ const requestSelection = {
   email: true,
   firstName: true,
   lastName: true,
+  requestedRole: true,
   entityName: true,
   jurisdiction: true,
   status: true,
@@ -63,6 +64,14 @@ export class SolicitudesUsuariosService {
 
     if (!organismo) {
       throw new BadRequestException('Debes seleccionar un organismo de destino');
+    }
+    if (!solicitante.entityName || solicitante.entityName !== organismo) {
+      throw new ForbiddenException(
+        'Solo puedes solicitar funcionarios para tu propio organismo',
+      );
+    }
+    if (!['FUNCIONARIO', 'FUNCIONARIO_ADMINISTRADOR'].includes(dto.requestedRole)) {
+      throw new BadRequestException('El rol solicitado no es válido');
     }
 
     // 4. Normalizar y validar los datos recibidos.
@@ -110,6 +119,7 @@ export class SolicitudesUsuariosService {
           passwordHash: await argon2.hash(dto.password),
           firstName,
           lastName,
+          requestedRole: dto.requestedRole,
           entityName: organismo,
           jurisdiction: solicitante.jurisdiction,
           requestedById: solicitante.id,
@@ -188,7 +198,7 @@ export class SolicitudesUsuariosService {
               passwordHash,
               firstName: request.firstName,
               lastName: request.lastName,
-              role: Role.FUNCIONARIO,
+              role: request.requestedRole,
               status: 'ACTIVO',
               entityName: request.entityName,
               jurisdiction: request.jurisdiction,

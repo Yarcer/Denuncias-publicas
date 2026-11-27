@@ -54,7 +54,7 @@ Las denuncias se envían automáticamente a los organismos configurados —por e
 
 ## Estado actual
 
-La base del sistema ya está funcionando: autenticación, registro de denuncias, cálculo de prioridad, derivación por organismo y gestión de estados. Quedan como próximos pasos las evidencias adjuntas, los comentarios avanzados y la administración completa de categorías y usuarios.
+La plataforma incluye autenticación, registro de denuncias, evidencias privadas, cálculo de prioridad, derivación por organismo, comentarios públicos, gestión de estados e historial. El superadministrador puede gestionar categorías, cuentas y solicitudes.
 
 ## Sobre el proyecto
 

@@ -67,7 +67,11 @@ describe('UsuariosService', () => {
         by: ['role', 'status', 'entityName'],
         where: {
           role: {
-            in: [Role.FUNCIONARIO, Role.FUNCIONARIO_ADMINISTRADOR],
+            in: [
+              Role.FUNCIONARIO,
+              Role.FUNCIONARIO_ADMINISTRADOR,
+              Role.SUPERADMINISTRADOR,
+            ],
           },
           isAnonymous: false,
         },

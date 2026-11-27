@@ -1,5 +1,5 @@
 import { ReportType } from '@prisma/client';
-import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class CreateCategoryDto {
   @IsString()
@@ -13,6 +13,10 @@ export class CreateCategoryDto {
   @IsString()
   @IsNotEmpty()
   description?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  active?: boolean;
 }
 
 export class UpdateCategoryDto {
@@ -27,4 +31,8 @@ export class UpdateCategoryDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  active?: boolean;
 }

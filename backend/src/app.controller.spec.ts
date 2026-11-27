@@ -15,8 +15,13 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('returns API status', () => {
+      expect(appController.getHello()).toEqual(
+        expect.objectContaining({
+          name: 'Denuncias Públicas API',
+          status: 'ok',
+        }),
+      );
     });
   });
 });
