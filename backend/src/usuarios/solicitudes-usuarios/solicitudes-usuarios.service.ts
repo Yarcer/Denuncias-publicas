@@ -63,14 +63,18 @@ export class SolicitudesUsuariosService {
     const organismo = dto.entityName.trim();
 
     if (!organismo) {
-      throw new BadRequestException('Debes seleccionar un organismo de destino');
+      throw new BadRequestException(
+        'Debes seleccionar un organismo de destino',
+      );
     }
     if (!solicitante.entityName || solicitante.entityName !== organismo) {
       throw new ForbiddenException(
         'Solo puedes solicitar funcionarios para tu propio organismo',
       );
     }
-    if (!['FUNCIONARIO', 'FUNCIONARIO_ADMINISTRADOR'].includes(dto.requestedRole)) {
+    if (
+      !['FUNCIONARIO', 'FUNCIONARIO_ADMINISTRADOR'].includes(dto.requestedRole)
+    ) {
       throw new BadRequestException('El rol solicitado no es válido');
     }
 
@@ -194,7 +198,7 @@ export class SolicitudesUsuariosService {
 
           await transaction.user.create({
             data: {
-              email: request.email,
+              email: request.email.trim().toLowerCase(),
               passwordHash,
               firstName: request.firstName,
               lastName: request.lastName,

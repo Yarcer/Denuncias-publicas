@@ -111,12 +111,11 @@ describe('ConfirmationMailService', () => {
         status: ReportStatus.RESUELTO,
       }),
     ).resolves.toBe('sent');
-    expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: 'citizen@example.com',
-        text: expect.stringContaining('Resuelto'),
-        html: expect.stringContaining('&lt;b&gt;Bache&lt;/b&gt;'),
-      }),
+    const sentMail = sendMail.mock.calls[0]?.[0];
+    expect(sentMail?.to).toBe('citizen@example.com');
+    expect(sentMail?.text).toEqual(expect.stringContaining('Resuelto'));
+    expect(sentMail?.html).toEqual(
+      expect.stringContaining('&lt;b&gt;Bache&lt;/b&gt;'),
     );
   });
 

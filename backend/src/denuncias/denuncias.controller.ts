@@ -68,7 +68,7 @@ export class DenunciasController {
 
   @Get('gestion/historial')
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('FUNCIONARIO', 'FUNCIONARIO_ADMINISTRADOR')
+  @Roles('FUNCIONARIO', 'FUNCIONARIO_ADMINISTRADOR', 'SUPERADMINISTRADOR')
   managementHistory(@Req() req: AuthenticatedRequest) {
     return this.denunciasService.managementHistory(req.user);
   }
@@ -154,7 +154,8 @@ export class DenunciasController {
   }
 
   @Post(':id/comentarios')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('FUNCIONARIO', 'FUNCIONARIO_ADMINISTRADOR')
   addComment(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,

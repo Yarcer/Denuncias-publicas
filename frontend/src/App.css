@@ -1916,6 +1916,62 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.admin-report-comments {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e8eef5;
+}
+
+.admin-report-comments > strong {
+  color: #34465f;
+  font-size: 0.82rem;
+}
+
+.admin-report-comments > p,
+.admin-report-comments article p {
+  margin: 0;
+  color: #5b6e86;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.admin-report-comments article {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #f5f8fc;
+}
+
+.admin-report-comments article span {
+  color: #34465f;
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.admin-report-comments form {
+  display: flex;
+  gap: 7px;
+}
+
+.admin-report-comments input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #d3deea;
+  border-radius: 7px;
+  font-size: 0.8rem;
+}
+
+.admin-report-comments form button {
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
 .admin-report-meta {
   display: grid;
   gap: 6px;

@@ -54,15 +54,15 @@ export class ConfirmationMailService {
     this.transporter =
       host && port && this.from
         ? createTransport({
-          host,
-          port,
-          secure: port === 465,
-          requireTLS: port !== 465,
-          ...(user && password ? { auth: { user, pass: password } } : {}),
-          connectionTimeout: 10_000,
-          greetingTimeout: 10_000,
-          socketTimeout: 15_000,
-        })
+            host,
+            port,
+            secure: port === 465,
+            requireTLS: port !== 465,
+            ...(user && password ? { auth: { user, pass: password } } : {}),
+            connectionTimeout: 10_000,
+            greetingTimeout: 10_000,
+            socketTimeout: 15_000,
+          })
         : null;
   }
 
@@ -197,7 +197,9 @@ export class ConfirmationMailService {
           `<p>El estado de tu denuncia cambió a: <strong>${statusLabel}</strong>.</p>`,
           `<p><strong>Identificador:</strong> ${identifier}</p>`,
           `<p><strong>Asunto:</strong> ${safeTitle}</p>`,
-          ...(safeReason ? [`<p><strong>Motivo:</strong> ${safeReason}</p>`] : []),
+          ...(safeReason
+            ? [`<p><strong>Motivo:</strong> ${safeReason}</p>`]
+            : []),
         ].join(''),
       });
       return 'sent';
@@ -209,5 +211,4 @@ export class ConfirmationMailService {
       return 'failed';
     }
   }
-
 }

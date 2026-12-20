@@ -4,7 +4,12 @@ import { SolicitudesUsuariosService } from './solicitudes-usuarios.service';
 
 describe('SolicitudesUsuariosService', () => {
   it('stores the destination entity selected in the request', async () => {
-    const createRequest = jest.fn().mockResolvedValue({});
+    type CreateRequestArgs = {
+      data: { entityName: string; requestedById: string };
+    };
+    const createRequest = jest
+      .fn<Promise<unknown>, [CreateRequestArgs]>()
+      .mockResolvedValue({});
     const service = new SolicitudesUsuariosService({
       user: {
         findUnique: jest.fn().mockResolvedValue({
@@ -32,14 +37,9 @@ describe('SolicitudesUsuariosService', () => {
       requestedRole: 'FUNCIONARIO',
     });
 
-    expect(createRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          entityName: 'OSE',
-          requestedById: 'manager-id',
-        }),
-      }),
-    );
+    const createdRequest = createRequest.mock.calls[0]?.[0];
+    expect(createdRequest?.data.entityName).toBe('OSE');
+    expect(createdRequest?.data.requestedById).toBe('manager-id');
   });
 
   type RequestUpdateInput = {

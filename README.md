@@ -10,7 +10,7 @@ El sistema está dividido en tres grandes experiencias, según quién lo use:
  
 - **Ciudadanía:** crea denuncias y sigue su estado.
 - **Entes públicos:** reciben y gestionan las denuncias de su área.
-- **Administración:** supervisa todo, controla usuarios y consulta estadísticas.
+- **Superadministración:** revisa las solicitudes de alta de funcionarios y consulta estadísticas.
 
 ## ¿Cómo funciona?
 
@@ -28,6 +28,7 @@ El sistema está dividido en tres grandes experiencias, según quién lo use:
 - Se registra o entra como visitante.
 - Crea denuncias con prioridad automática.
 - Consulta el estado de sus propios reportes.
+- Puede conversar públicamente con los funcionarios asignados a sus reportes.
 - Puede autorizar la ubicación aproximada de un reporte para el mapa público de la homepage; solo se mostrará mientras esté en `EN_PROCESO` y el permiso puede retirarse desde “Mis reportes”.
 - El mapa agrupa los reportes en zonas circulares de aproximadamente 2 km y usa colores más intensos donde hay mayor concentración. Muestra una zona si contiene al menos un reporte autorizado, tanto con filtro como sin él. Permite filtrar por subcategoría, muestra el total de reportes actualmente resueltos y excluye categorías no habilitadas, incluida Convivencia; no muestra direcciones exactas ni datos personales.
 - Recibe el identificador de seguimiento y, si corresponde, confirmación por correo.
@@ -39,14 +40,14 @@ El sistema está dividido en tres grandes experiencias, según quién lo use:
 - Ve la bandeja de denuncias activas y filtra por estado.
 - Toma denuncias o las asigna a funcionarios activos del mismo organismo.
 - Actualiza el estado de cada caso.
+- Responde a los comentarios públicos de los ciudadanos en la conversación del reporte.
 - Su administrador puede solicitar el alta de nuevos funcionarios (sujeta a aprobación).
 
-### Administrador
+### Superadministrador
 - Inicia sesión en su panel independiente desde `/superadmin/login`.
-- Consulta estadísticas generales con distintos filtros.
-- Crea cuentas de funcionarios y otros superadministradores; en el resumen de funcionarios solo ve cantidades, roles, organismos y estados, sin datos personales ni acciones para modificar otras cuentas.
+- Consulta estadísticas generales con distintos filtros y el resumen de cuentas institucionales.
 - Revisa el historial de cambios.
-- Aprueba o rechaza solicitudes de creación de funcionarios.
+- Aprueba o rechaza solicitudes de alta enviadas por un administrador de funcionario; no crea cuentas directamente.
 
 ## Un detalle sobre la derivación
 
@@ -54,7 +55,7 @@ Las denuncias se envían automáticamente a los organismos configurados —por e
 
 ## Estado actual
 
-La plataforma incluye autenticación, registro de denuncias, evidencias privadas, cálculo de prioridad, derivación por organismo, comentarios públicos, gestión de estados e historial. El superadministrador puede gestionar categorías, cuentas y solicitudes.
+La plataforma incluye autenticación, registro de denuncias, evidencias privadas, cálculo de prioridad, derivación por organismo, comentarios públicos, gestión de estados e historial. El superadministrador puede gestionar categorías y revisar solicitudes de funcionarios.
 
 ## Sobre el proyecto
 

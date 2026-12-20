@@ -97,7 +97,13 @@ export class EvidenceStorageService {
       return;
     }
 
-    await unlink(join(this.localDirectory, key));
+    try {
+      await unlink(join(this.localDirectory, key));
+    } catch (error) {
+      if (!isMissingFile(error)) {
+        throw error;
+      }
+    }
   }
 
   private getR2() {

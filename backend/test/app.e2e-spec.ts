@@ -21,8 +21,18 @@ describe('AppController (e2e)', () => {
       .get('/')
       .expect(200)
       .expect(({ body }) => {
-        expect(body.name).toBe('Denuncias Públicas API');
-        expect(body.status).toBe('ok');
+        const responseBody: unknown = body;
+        if (
+          typeof responseBody !== 'object' ||
+          responseBody === null ||
+          !('name' in responseBody) ||
+          !('status' in responseBody)
+        ) {
+          throw new Error('Expected the health response to be an object');
+        }
+
+        expect(responseBody.name).toBe('Denuncias Públicas API');
+        expect(responseBody.status).toBe('ok');
       });
   });
 

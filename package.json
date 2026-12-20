@@ -3,6 +3,13 @@
   "private": true,
   "version": "1.0.0",
   "packageManager": "pnpm@10.33.0",
+  "pnpm": {
+    "overrides": {
+      "effect": "3.22.1",
+      "glob": "14.0.6",
+      "minimatch": "11.0.10"
+    }
+  },
   "workspaces": [
     "backend",
     "frontend"

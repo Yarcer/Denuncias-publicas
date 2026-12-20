@@ -1,6 +1,6 @@
 import * as argon2 from 'argon2';
 import { JwtService } from '@nestjs/jwt';
-import { UnauthorizedException } from '@nestjs/common';
+import { HttpException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { IpAbuseProtectionService } from '../common/services/ip-abuse-protection.service';
 import { AuthService } from './auth.service';
@@ -105,7 +105,7 @@ describe('AuthService anonymous sessions', () => {
     const loginService = new AuthService(
       {
         user: {
-          findUnique: jest.fn().mockResolvedValue({
+          findFirst: jest.fn().mockResolvedValue({
             id: 'anonymous-id',
             email: 'anon@example.invalid',
             role: 'CIUDADANO',
@@ -135,14 +135,21 @@ describe('AuthService anonymous sessions', () => {
       ),
     });
 
-    await expect(service.anonymousLogin('203.0.113.1')).rejects.toMatchObject({
-      status: 429,
-      response: {
-        message: expect.stringContaining(
-          'Podrás volver a intentarlo en 1 hora.',
-        ),
-      },
-    });
+    const error = await service
+      .anonymousLogin('203.0.113.1')
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HttpException);
+    if (!(error instanceof HttpException)) return;
+
+    expect(error.getStatus()).toBe(429);
+    const response = error.getResponse();
+    if (typeof response !== 'string' && 'message' in response) {
+      expect(response.message).toContain(
+        'Podrás volver a intentarlo en 1 hora.',
+      );
+    } else {
+      throw new Error('Expected the rate-limit message in the response');
+    }
     expect(userFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         orderBy: { createdAt: 'asc' },
@@ -219,7 +226,7 @@ describe('AuthService anonymous sessions', () => {
         const loginService = new AuthService(
           {
             user: {
-              findUnique: jest.fn().mockResolvedValue({
+              findFirst: jest.fn().mockResolvedValue({
                 id: 'staff-id',
                 email: 'staff@example.com',
                 role,
@@ -246,47 +253,55 @@ describe('AuthService anonymous sessions', () => {
       },
     );
 
-    it('keeps superadministrator credentials out of the employee portal', async () => {
+    it('normalizes email casing and keeps superadministrator credentials out of the employee portal', async () => {
       jest.spyOn(argon2, 'verify').mockResolvedValue(true);
+      const findFirst = jest.fn().mockResolvedValue({
+        id: 'admin-id',
+        email: 'admin@example.com',
+        role: 'SUPERADMINISTRADOR',
+        status: 'ACTIVO',
+        passwordHash: 'stored-hash',
+        isAnonymous: false,
+        firstName: 'Admin',
+        lastName: null,
+        entityName: null,
+        phone: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
       const loginService = new AuthService(
         {
           user: {
-            findUnique: jest.fn().mockResolvedValue({
-              id: 'admin-id',
-              email: 'admin@example.com',
-              role: 'SUPERADMINISTRADOR',
-              status: 'ACTIVO',
-              passwordHash: 'stored-hash',
-              isAnonymous: false,
-              firstName: 'Admin',
-              lastName: null,
-              entityName: null,
-              phone: null,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            }),
+            findFirst,
           },
         } as unknown as PrismaService,
-        { sign: jest.fn().mockReturnValue('signed-token') } as unknown as JwtService,
+        {
+          sign: jest.fn().mockReturnValue('signed-token'),
+        } as unknown as JwtService,
         {} as IpAbuseProtectionService,
       );
 
       await expect(
         loginService.login({
-          email: 'admin@example.com',
+          email: 'ADMIN@EXAMPLE.COM',
           password: 'valid-password',
           portal: 'gestion',
         }),
       ).rejects.toThrow('Credenciales inválidas');
       await expect(
         loginService.login({
-          email: 'admin@example.com',
+          email: 'ADMIN@EXAMPLE.COM',
           password: 'valid-password',
           portal: 'superadmin',
         }),
       ).resolves.toMatchObject({
         user: { role: 'SUPERADMINISTRADOR' },
         accessToken: 'signed-token',
+      });
+      expect(findFirst).toHaveBeenLastCalledWith({
+        where: {
+          email: { equals: 'admin@example.com', mode: 'insensitive' },
+        },
       });
     });
   });

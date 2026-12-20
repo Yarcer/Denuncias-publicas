@@ -23,35 +23,42 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      const exceptionResponse = exception.getResponse();
+      if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+        this.logger.error(
+          `Error no controlado en ${request.method} ${request.path}`,
+          exception.stack,
+        );
+      } else {
+        const exceptionResponse = exception.getResponse();
 
-      if (typeof exceptionResponse === 'string') {
-        message = exceptionResponse;
-      } else if (
-        typeof exceptionResponse === 'object' &&
-        exceptionResponse !== null
-      ) {
-        const body = exceptionResponse as Record<string, unknown>;
-        const responseMessage = body.message;
-        if (typeof responseMessage === 'string') {
-          message = responseMessage;
+        if (typeof exceptionResponse === 'string') {
+          message = exceptionResponse;
         } else if (
-          Array.isArray(responseMessage) &&
-          responseMessage.every((item) => typeof item === 'string')
+          typeof exceptionResponse === 'object' &&
+          exceptionResponse !== null
         ) {
-          message = responseMessage;
-        } else {
-          message = exception.message;
+          const body = exceptionResponse as Record<string, unknown>;
+          const responseMessage = body.message;
+          if (typeof responseMessage === 'string') {
+            message = responseMessage;
+          } else if (
+            Array.isArray(responseMessage) &&
+            responseMessage.every((item) => typeof item === 'string')
+          ) {
+            message = responseMessage;
+          } else {
+            message = exception.message;
+          }
+          error = typeof body.error === 'string' ? body.error : exception.name;
         }
-        error = typeof body.error === 'string' ? body.error : exception.name;
       }
     } else if (exception instanceof Error) {
-      message = exception.message;
-      error = exception.name;
+      message = 'Error interno del servidor';
+      error = 'Internal Server Error';
 
       // Log errors inesperados
       this.logger.error(
-        `Error no controlado en ${request.method} ${request.url}`,
+        `Error no controlado en ${request.method} ${request.path}`,
         exception.stack,
       );
     }
@@ -61,7 +68,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       message,
       error,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: request.path,
     });
   }
 }

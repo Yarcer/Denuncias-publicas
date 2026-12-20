@@ -27,6 +27,7 @@ import { determineReportPriority } from './report-priority';
 import { IpAbuseProtectionService } from '../common/services/ip-abuse-protection.service';
 import { EvidenceStorageService } from './evidence-storage.service';
 import { CreateCommentDto } from './dto/comment.dto';
+import { getImageMimeType } from './image-validation';
 
 type UploadedImage = {
   buffer: Buffer;
@@ -63,7 +64,6 @@ export const rejectionReasonLabels: Record<RejectionReason, string> = {
   [RejectionReason.ISSUE_NOT_FOUND]: 'No se encontró el problema',
 };
 
-
 function isPublicMapCategory(name?: string | null) {
   return publicMapCategoryNames.includes(name?.trim() ?? '');
 }
@@ -79,9 +79,9 @@ const sharedReportOrganizations: {
   type: ReportType;
   names: readonly string[];
 }[] = [
-    { type: ReportType.URBANO, names: ['Municipalidad Demo', 'Intendencia'] },
-    { type: ReportType.POLICIAL, names: ['policia demo', 'Policía Municipal'] },
-  ];
+  { type: ReportType.URBANO, names: ['Municipalidad Demo', 'Intendencia'] },
+  { type: ReportType.POLICIAL, names: ['policia demo', 'Policía Municipal'] },
+];
 const reportOrganizationOverrides = [
   {
     type: ReportType.URBANO,
@@ -113,7 +113,7 @@ export class DenunciasService {
     private readonly ipAbuseProtection?: IpAbuseProtectionService,
     @Optional()
     private readonly evidenceStorage?: EvidenceStorageService,
-  ) { }
+  ) {}
 
   private readonly organizations: Record<CreateReportDto['type'], string> = {
     URBANO: 'Municipalidad Demo',
@@ -141,13 +141,13 @@ export class DenunciasService {
       ...(user.role === 'CIUDADANO' ? { reporterId: user.sub } : {}),
       ...(actor
         ? {
-          OR: [
-            { entityName: actor.entityName },
-            { entityName: null },
-            ...sharedOrganizationWhere,
-            ...this.reportOrganizationFilters(actor.entityName),
-          ],
-        }
+            OR: [
+              { entityName: actor.entityName },
+              { entityName: null },
+              ...sharedOrganizationWhere,
+              ...this.reportOrganizationFilters(actor.entityName),
+            ],
+          }
         : {}),
       ...(status ? { status: status as never } : {}),
     };
@@ -157,22 +157,22 @@ export class DenunciasService {
         category: true,
         ...(user.role === Role.CIUDADANO
           ? {
-            history: {
-              where: { toStatus: ReportStatus.RECHAZADO },
-              select: { comment: true },
-              orderBy: { createdAt: 'desc' as const },
-              take: 1,
-            },
-            comments: {
-              where: { isInternal: false },
-              include: {
-                user: {
-                  select: { firstName: true, lastName: true, email: true },
-                },
+              history: {
+                where: { toStatus: ReportStatus.RECHAZADO },
+                select: { comment: true },
+                orderBy: { createdAt: 'desc' as const },
+                take: 1,
               },
-              orderBy: { createdAt: 'asc' as const },
-            },
-          }
+              comments: {
+                where: { isInternal: false },
+                include: {
+                  user: {
+                    select: { firstName: true, lastName: true, email: true },
+                  },
+                },
+                orderBy: { createdAt: 'asc' as const },
+              },
+            }
           : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -181,15 +181,13 @@ export class DenunciasService {
     const visibleItems =
       user.role === Role.CIUDADANO
         ? items.map((item) => {
-          const { history, ...report } = item as typeof item & {
-            history?: Array<{ comment: string | null }>;
-          };
+            const { history, ...report } = item;
 
-          return this.withoutPriority({
-            ...report,
-            rejectionReason: history?.[0]?.comment ?? null,
-          });
-        })
+            return this.withoutPriority({
+              ...report,
+              rejectionReason: history?.[0]?.comment ?? null,
+            });
+          })
         : items;
 
     return {
@@ -210,10 +208,11 @@ export class DenunciasService {
         'La subcategoría no está disponible en el mapa',
       );
     }
-    const [zones, resolvedCount, totalCount, inProgressCount] = await Promise.all([
-      this.prisma.$queryRaw<
-        Array<{ latitudeCell: number; longitudeCell: number; count: number }>
-      >(Prisma.sql`
+    const [zones, resolvedCount, totalCount, inProgressCount] =
+      await Promise.all([
+        this.prisma.$queryRaw<
+          Array<{ latitudeCell: number; longitudeCell: number; count: number }>
+        >(Prisma.sql`
         SELECT
           FLOOR(report."latitude" / ${publicMapGridSizeDegrees})::int AS "latitudeCell",
           FLOOR(report."longitude" / ${publicMapGridSizeDegrees})::int AS "longitudeCell",
@@ -232,24 +231,24 @@ export class DenunciasService {
         ORDER BY "count" DESC
         LIMIT ${maxPublicMapZones}
       `),
-      this.prisma.report.count({
-        where: { status: ReportStatus.RESUELTO },
-      }),
-      this.prisma.report.count(),
-      this.prisma.report.count({
-        where: {
-          status: {
-            in: [
-              ReportStatus.PENDIENTE,
-              ReportStatus.EN_REVISION,
-              ReportStatus.ASIGNADO,
-              ReportStatus.EN_PROCESO,
-            ],
+        this.prisma.report.count({
+          where: { status: ReportStatus.RESUELTO },
+        }),
+        this.prisma.report.count(),
+        this.prisma.report.count({
+          where: {
+            status: {
+              in: [
+                ReportStatus.PENDIENTE,
+                ReportStatus.EN_REVISION,
+                ReportStatus.ASIGNADO,
+                ReportStatus.EN_PROCESO,
+              ],
+            },
+            archivedAt: null,
           },
-          archivedAt: null,
-        },
-      }),
-    ]);
+        }),
+      ]);
 
     return {
       items: zones.map((zone) => ({
@@ -299,17 +298,17 @@ export class DenunciasService {
     const statusWhere: Prisma.ReportWhereInput =
       status === 'archived'
         ? {
-          archivedAt: {
-            not: null,
-            gte: new Date(Date.now() - archivedReportRetentionMs),
-          },
-        }
+            archivedAt: {
+              not: null,
+              gte: new Date(Date.now() - archivedReportRetentionMs),
+            },
+          }
         : status
           ? { status: status as ReportStatus }
           : {
-            status: { notIn: terminalStatuses },
-            archivedAt: null,
-          };
+              status: { notIn: terminalStatuses },
+              archivedAt: null,
+            };
     const where: Prisma.ReportWhereInput = {
       ...statusWhere,
       OR: [
@@ -336,6 +335,15 @@ export class DenunciasService {
         assignee: {
           select: { id: true, email: true, firstName: true, lastName: true },
         },
+        comments: {
+          where: { isInternal: false },
+          include: {
+            user: {
+              select: { firstName: true, lastName: true, email: true },
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
       },
       orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
     });
@@ -348,20 +356,25 @@ export class DenunciasService {
   }
 
   async managementHistory(user: AuthenticatedUser) {
-    this.assertManagementRole(user);
-    const actor = await this.getManagementEntity(user);
-    const reportVisibilityFilters = [
-      { entityName: actor.entityName },
-      { entityName: null },
-      ...this.sharedOrganizationFilters(actor.entityName),
-      ...this.reportOrganizationFilters(actor.entityName),
-    ];
-    const items = await this.prisma.reportHistory.findMany({
-      where: {
+    let where: Prisma.ReportHistoryWhereInput = {};
+    if (user.role !== Role.SUPERADMINISTRADOR) {
+      this.assertManagementRole(user);
+      const actor = await this.getManagementEntity(user);
+      const reportVisibilityFilters = [
+        { entityName: actor.entityName },
+        { entityName: null },
+        ...this.sharedOrganizationFilters(actor.entityName),
+        ...this.reportOrganizationFilters(actor.entityName),
+      ];
+      where = {
         report: {
           is: { OR: reportVisibilityFilters },
         },
-      },
+      };
+    }
+
+    const items = await this.prisma.reportHistory.findMany({
+      where,
       select: {
         id: true,
         fromStatus: true,
@@ -376,15 +389,15 @@ export class DenunciasService {
     const responsibleIds = [...new Set(items.map((item) => item.changedBy))];
     const responsibleUsers = responsibleIds.length
       ? await this.prisma.user.findMany({
-        where: { id: { in: responsibleIds } },
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-          entityName: true,
-        },
-      })
+          where: { id: { in: responsibleIds } },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            entityName: true,
+          },
+        })
       : [];
     const usersById = new Map(
       responsibleUsers.map((responsible) => [responsible.id, responsible]),
@@ -403,9 +416,9 @@ export class DenunciasService {
     this.assertManagementRole(user);
     const actor = managementRoles.includes(user.role)
       ? await this.prisma.user.findUnique({
-        where: { id: user.sub },
-        select: { entityName: true },
-      })
+          where: { id: user.sub },
+          select: { entityName: true },
+        })
       : null;
 
     if (managementRoles.includes(user.role) && (!actor || !actor.entityName)) {
@@ -489,7 +502,7 @@ export class DenunciasService {
         (route) =>
           route.type === dto.type &&
           normalizeOrganizationName(route.categoryName) ===
-          normalizeOrganizationName(category?.name ?? ''),
+            normalizeOrganizationName(category?.name ?? ''),
       );
       const entityName =
         organizationOverride?.organizationName ?? this.organizations[dto.type];
@@ -553,20 +566,22 @@ export class DenunciasService {
     });
     await this.assertCanAccess(report, user);
 
-    if (
-      !file?.buffer ||
-      !['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)
-    ) {
+    if (!file?.buffer) {
       throw new BadRequestException('Adjuntá una imagen JPG, PNG o WebP');
     }
-    if (file.size > 5 * 1024 * 1024) {
+
+    const detectedMimeType = getImageMimeType(file.buffer);
+    if (!detectedMimeType || detectedMimeType !== file.mimetype) {
+      throw new BadRequestException('Adjuntá una imagen JPG, PNG o WebP');
+    }
+    if (file.buffer.byteLength > 5 * 1024 * 1024) {
       throw new BadRequestException('La imagen no puede superar los 5 MB');
     }
 
     const extension =
-      file.mimetype === 'image/jpeg'
+      detectedMimeType === 'image/jpeg'
         ? 'jpg'
-        : file.mimetype === 'image/png'
+        : detectedMimeType === 'image/png'
           ? 'png'
           : 'webp';
     const filename = `${randomUUID()}.${extension}`;
@@ -577,12 +592,19 @@ export class DenunciasService {
     }
 
     try {
-      await this.evidenceStorage.put(filename, file.buffer, file.mimetype);
+      await this.evidenceStorage.put(filename, file.buffer, detectedMimeType);
       return await this.prisma.evidence.create({
-        data: { reportId: id, url: filename, type: file.mimetype },
+        data: { reportId: id, url: filename, type: detectedMimeType },
       });
     } catch (error) {
-      await this.evidenceStorage.delete(filename).catch(() => undefined);
+      try {
+        await this.evidenceStorage.delete(filename);
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [error, cleanupError],
+          'No se pudo guardar la evidencia ni limpiar el archivo temporal',
+        );
+      }
       throw error;
     }
   }
@@ -640,7 +662,7 @@ export class DenunciasService {
     }
 
     if (report.archivedAt) {
-      throw new BadRequestException('Esta denuncia ya está archivada');
+      return report;
     }
 
     const archivedReport = await this.prisma.report.update({
@@ -805,7 +827,7 @@ export class DenunciasService {
           resolvedAt: dto.status === ReportStatus.RESUELTO ? new Date() : null,
           archivedAt:
             dto.status === ReportStatus.RESUELTO ||
-              dto.status === ReportStatus.RECHAZADO
+            dto.status === ReportStatus.RECHAZADO
               ? (report.archivedAt ?? new Date())
               : null,
         },
@@ -857,11 +879,11 @@ export class DenunciasService {
     const where: Prisma.ReportWhereInput = {
       ...(fromDate || toExclusive
         ? {
-          createdAt: {
-            ...(fromDate ? { gte: fromDate } : {}),
-            ...(toExclusive ? { lt: toExclusive } : {}),
-          },
-        }
+            createdAt: {
+              ...(fromDate ? { gte: fromDate } : {}),
+              ...(toExclusive ? { lt: toExclusive } : {}),
+            },
+          }
         : {}),
     };
     const dateFilters = [
@@ -920,11 +942,13 @@ export class DenunciasService {
     };
   }
 
-  async addComment(
-    id: string,
-    user: AuthenticatedUser,
-    dto: CreateCommentDto,
-  ) {
+  async addComment(id: string, user: AuthenticatedUser, dto: CreateCommentDto) {
+    if (!managementRoles.includes(user.role)) {
+      throw new ForbiddenException(
+        'Solo el personal funcionario puede crear comentarios',
+      );
+    }
+
     const report = await this.prisma.report.findUnique({
       where: { id },
       include: { category: true },
@@ -994,14 +1018,23 @@ export class DenunciasService {
       include: { evidence: true },
     });
     await this.assertCanAccess(report, user);
-    await this.prisma.report.delete({ where: { id } });
-    if (this.evidenceStorage && report) {
-      await Promise.all(
-        report.evidence.map((item) =>
-          this.evidenceStorage?.delete(item.url).catch(() => undefined),
-        ),
+    if (!report) throw new NotFoundException('Denuncia no encontrada');
+
+    const evidenceStorage = this.evidenceStorage;
+    if (report.evidence.length > 0 && !evidenceStorage) {
+      throw new ServiceUnavailableException(
+        'El almacenamiento de evidencias no está configurado',
       );
     }
+
+    if (evidenceStorage) {
+      for (const item of report.evidence) {
+        await evidenceStorage.delete(item.url);
+        await this.prisma.evidence.delete({ where: { id: item.id } });
+      }
+    }
+
+    await this.prisma.report.delete({ where: { id } });
     return { id, deleted: true };
   }
 
@@ -1069,7 +1102,7 @@ export class DenunciasService {
     if (
       !report.entityName ||
       normalizeOrganizationName(report.entityName) ===
-      normalizeOrganizationName(actorEntityName)
+        normalizeOrganizationName(actorEntityName)
     ) {
       return;
     }
@@ -1176,7 +1209,7 @@ export class DenunciasService {
       (route) =>
         route.type === report.type &&
         normalizeOrganizationName(route.categoryName) ===
-        normalizeOrganizationName(report.category?.name ?? ''),
+          normalizeOrganizationName(report.category?.name ?? ''),
     );
   }
 

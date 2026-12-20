@@ -7,7 +7,7 @@ import {
 } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
+import * as XLSX from '@e965/xlsx';
 import './App.css';
 import { api } from './lib/api';
 import { getApiErrorMessage } from './lib/api-error';
@@ -66,6 +66,7 @@ type ManagedReport = Report & {
   type?: string;
   entityName?: string | null;
   createdAt: string;
+  archivedAt?: string | null;
   category?: {
     id: string;
     name: string;
@@ -968,7 +969,7 @@ function ManagementHistory() {
       <header className="admin-users-heading">
         <div>
           <h1>Historial de cambios</h1>
-          <p>Movimientos registrados en los reportes gestionados por los organismos.</p>
+          <p>Movimientos de estado registrados en los reportes de toda la plataforma.</p>
         </div>
       </header>
       {error && <p className="admin-users-message admin-users-error" role="alert">{error}</p>}
@@ -1018,8 +1019,12 @@ function ManagementDashboard({
   const [isSubmittingRejectionFor, setIsSubmittingRejectionFor] =
     useState<string | null>(null);
   const [managementView, setManagementView] = useState<
-    'home' | 'reports' | 'users' | 'create-user' | 'statistics' | 'requests' | 'categories' | 'history'
+    'home' | 'reports' | 'users' | 'statistics' | 'requests' | 'categories' | 'history'
   >('home');
+  const [managementCommentDrafts, setManagementCommentDrafts] =
+    useState<Record<string, string>>({});
+  const [managementCommentSavingId, setManagementCommentSavingId] =
+    useState<string | null>(null);
   const [dateOrder, setDateOrder] = useState<'newest' | 'oldest'>('newest');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -1102,6 +1107,26 @@ function ManagementDashboard({
       setError('');
     } catch (loadError: unknown) {
       setError(getApiErrorMessage(loadError, 'No se pudo cargar la bandeja.'));
+    }
+  }
+
+  async function addManagementReportComment(id: string) {
+    const content = managementCommentDrafts[id]?.trim();
+    if (!content) return;
+
+    setManagementCommentSavingId(id);
+    setError('');
+    try {
+      await api.post(`/denuncias/${id}/comentarios`, {
+        content,
+        isInternal: false,
+      });
+      setManagementCommentDrafts((current) => ({ ...current, [id]: '' }));
+      await loadReports(filter);
+    } catch (commentError: unknown) {
+      setError(getApiErrorMessage(commentError, 'No se pudo agregar el comentario.'));
+    } finally {
+      setManagementCommentSavingId(null);
     }
   }
 
@@ -1493,7 +1518,7 @@ function ManagementDashboard({
                 <h1>{isAdmin ? 'Inicio del superadministrador' : 'Inicio del funcionario'}</h1>
                 <p>
                   {isAdmin
-                    ? 'Administra las cuentas, solicitudes y estadísticas de la plataforma.'
+                    ? 'Revisa solicitudes, consulta las cuentas y estadísticas de la plataforma.'
                     : 'Consulta y gestiona los reportes asignados a tu organismo.'}
                 </p>
               </header>
@@ -1504,7 +1529,7 @@ function ManagementDashboard({
                     <button type="button" onClick={() => setManagementView('users')}>
                       <span aria-hidden="true">◉</span>
                       <strong>Cuentas de funcionarios</strong>
-                      <small>Crear y administrar accesos.</small>
+                      <small>Consultar cuentas por organismo y estado.</small>
                     </button>
                     <button type="button" onClick={() => setManagementView('requests')}>
                       <span aria-hidden="true">＋</span>
@@ -1524,7 +1549,7 @@ function ManagementDashboard({
                     <button type="button" onClick={() => setManagementView('history')}>
                       <span aria-hidden="true">◷</span>
                       <strong>Historial</strong>
-                      <small>Consultar cambios de gestión.</small>
+                      <small>Consultar cambios de estado en los reportes.</small>
                     </button>
                   </>
                 ) : (
@@ -1573,10 +1598,7 @@ function ManagementDashboard({
             managementView === 'statistics' ? (
               <GeneralStatistics />
             ) : (
-              <GestionUsuarios
-                view={managementView === 'create-user' ? 'create-user' : 'users'}
-                onViewChange={(view) => setManagementView(view)}
-              />
+              <GestionUsuarios />
             )
           ) : (
             <>
@@ -1867,6 +1889,48 @@ function ManagementDashboard({
                                         evidenceId={photo.id}
                                       />
                                     ))}
+
+                                    <section className="admin-report-comments" aria-label="Conversación del reporte">
+                                      <strong>Conversación con el ciudadano</strong>
+                                      {(item.comments ?? []).length === 0 ? (
+                                        <p>Todavía no hay comentarios públicos.</p>
+                                      ) : (
+                                        (item.comments ?? []).map((comment) => (
+                                          <article key={comment.id}>
+                                            <span>
+                                              {`${comment.user.firstName ?? ''} ${comment.user.lastName ?? ''}`.trim() || comment.user.email}
+                                            </span>
+                                            <p>{comment.content}</p>
+                                          </article>
+                                        ))
+                                      )}
+                                      <form onSubmit={(event) => {
+                                        event.preventDefault();
+                                        void addManagementReportComment(item.id);
+                                      }}>
+                                        <input
+                                          value={managementCommentDrafts[item.id] ?? ''}
+                                          maxLength={1000}
+                                          onChange={(event) =>
+                                            setManagementCommentDrafts((current) => ({
+                                              ...current,
+                                              [item.id]: event.target.value,
+                                            }))
+                                          }
+                                          placeholder="Responder al ciudadano"
+                                          aria-label="Responder al ciudadano"
+                                        />
+                                        <button
+                                          type="submit"
+                                          disabled={
+                                            managementCommentSavingId === item.id ||
+                                            !managementCommentDrafts[item.id]?.trim()
+                                          }
+                                        >
+                                          {managementCommentSavingId === item.id ? 'Enviando…' : 'Responder'}
+                                        </button>
+                                      </form>
+                                    </section>
                                   </div>
 
                                   <div className="admin-report-actions">
@@ -1944,7 +2008,7 @@ function ManagementDashboard({
                                         </button>
                                       </>
                                     )}
-                                    {item.status === 'RECHAZADO' && filter !== 'archived' && (
+                                    {item.status === 'RECHAZADO' && !item.archivedAt && filter !== 'archived' && (
                                       <button className="secondary" onClick={() => archiveReport(item.id)}>
                                         Archivar
                                       </button>
@@ -2001,9 +2065,6 @@ function App() {
   const [errorReportes, setErrorReportes] = useState('');
   const [vistaCiudadano, setVistaCiudadano] =
     useState<'crear' | 'reportes'>('crear');
-  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
-  const [commentSavingId, setCommentSavingId] = useState<string | null>(null);
-
   useEffect(() => {
     if (!menuCiudadanoAbierto) return;
 
@@ -2070,22 +2131,6 @@ function App() {
       setErrorReportes(
         getApiErrorMessage(updateError, 'No se pudo actualizar el permiso del mapa.'),
       );
-    }
-  }
-
-  async function addReportComment(id: string) {
-    const content = commentDrafts[id]?.trim();
-    if (!content) return;
-    setCommentSavingId(id);
-    try {
-      await api.post(`/denuncias/${id}/comentarios`, { content });
-      await cargarDatos();
-      setCommentDrafts((current) => ({ ...current, [id]: '' }));
-      setErrorReportes('');
-    } catch (commentError: unknown) {
-      setErrorReportes(getApiErrorMessage(commentError, 'No se pudo agregar el comentario.'));
-    } finally {
-      setCommentSavingId(null);
     }
   }
 
@@ -2812,26 +2857,6 @@ function App() {
                         </article>
                       ))
                     )}
-                    <form onSubmit={(event) => {
-                      event.preventDefault();
-                      void addReportComment(item.id);
-                    }}>
-                      <input
-                        value={commentDrafts[item.id] ?? ''}
-                        maxLength={1000}
-                        onChange={(event) =>
-                          setCommentDrafts((current) => ({
-                            ...current,
-                            [item.id]: event.target.value,
-                          }))
-                        }
-                        placeholder="Agregar un comentario"
-                        aria-label="Agregar un comentario"
-                      />
-                      <button type="submit" disabled={commentSavingId === item.id}>
-                        {commentSavingId === item.id ? 'Enviando…' : 'Enviar'}
-                      </button>
-                    </form>
                   </div>
                 </article>
               ))

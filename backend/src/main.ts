@@ -6,13 +6,30 @@ import { GlobalExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { ConfigService } from '@nestjs/config';
 
+type TrustProxyAdapter = {
+  set(setting: 'trust proxy', value: 1): void;
+};
+
+function supportsTrustProxy(value: unknown): value is TrustProxyAdapter {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'set' in value &&
+    typeof value.set === 'function'
+  );
+}
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
   const logger = new Logger('Bootstrap');
 
   if (configService.get<string>('nodeEnv') === 'production') {
-    app.getHttpAdapter().getInstance().set('trust proxy', 1);
+    const adapter: unknown = app.getHttpAdapter().getInstance();
+    if (!supportsTrustProxy(adapter)) {
+      throw new Error('The production HTTP adapter must support trust proxy');
+    }
+    adapter.set('trust proxy', 1);
   }
 
   // Seguridad

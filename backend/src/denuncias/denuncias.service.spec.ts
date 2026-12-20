@@ -3,6 +3,7 @@ import { Prisma, ReportStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { IpAbuseProtectionService } from '../common/services/ip-abuse-protection.service';
 import { DenunciasService } from './denuncias.service';
+import { EvidenceStorageService } from './evidence-storage.service';
 
 describe('DenunciasService', () => {
   const reportId = '123e4567-e89b-12d3-a456-426614174000';
@@ -20,6 +21,12 @@ describe('DenunciasService', () => {
     where: {
       OR: Record<string, unknown>[];
       archivedAt?: { not: null; gte: Date };
+    };
+    include: {
+      comments: {
+        where: { isInternal: boolean };
+        orderBy: { createdAt: 'asc' };
+      };
     };
   };
   type StatusUpdateInput = {
@@ -219,15 +226,19 @@ describe('DenunciasService', () => {
     );
 
     await expect(
-      service.create('reporter-id', {
-        title: 'Ruidos molestos',
-        description: 'Hay ruidos en la calle.',
-        type: 'URBANO',
-        latitude: -32.37,
-        longitude: -54.17,
-        categoryId: 'category-id',
-        publicMapConsent: true,
-      }, '203.0.113.1'),
+      service.create(
+        'reporter-id',
+        {
+          title: 'Ruidos molestos',
+          description: 'Hay ruidos en la calle.',
+          type: 'URBANO',
+          latitude: -32.37,
+          longitude: -54.17,
+          categoryId: 'category-id',
+          publicMapConsent: true,
+        },
+        '203.0.113.1',
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(reportCreate).not.toHaveBeenCalled();
   });
@@ -341,6 +352,69 @@ describe('DenunciasService', () => {
     expect(reportCreate).not.toHaveBeenCalled();
   });
 
+  it('rejects evidence whose declared MIME type differs from its file signature', async () => {
+    const put = jest.fn();
+    const service = new DenunciasService(
+      {
+        report: {
+          findUnique: jest.fn().mockResolvedValue({
+            reporterId: 'citizen-id',
+            entityName: null,
+            type: 'URBANO',
+            title: 'Luminaria apagada',
+          }),
+        },
+      } as unknown as PrismaService,
+      undefined,
+      { put, delete: jest.fn() } as unknown as EvidenceStorageService,
+    );
+
+    await expect(
+      service.uploadEvidence(
+        reportId,
+        { sub: 'citizen-id', role: 'CIUDADANO' },
+        {
+          buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          mimetype: 'image/jpeg',
+          size: 8,
+        },
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('does not delete a report when evidence cleanup fails', async () => {
+    const reportDelete = jest.fn();
+    const evidenceStorageDelete = jest
+      .fn()
+      .mockRejectedValue(new Error('storage unavailable'));
+    const service = new DenunciasService(
+      {
+        report: {
+          findUnique: jest.fn().mockResolvedValue({
+            reporterId: 'citizen-id',
+            entityName: null,
+            type: 'URBANO',
+            title: 'Luminaria apagada',
+            evidence: [{ id: 'evidence-id', url: 'evidence.png' }],
+          }),
+          delete: reportDelete,
+        },
+        evidence: { delete: jest.fn() },
+      } as unknown as PrismaService,
+      undefined,
+      { delete: evidenceStorageDelete } as unknown as EvidenceStorageService,
+    );
+
+    await expect(
+      service.remove(reportId, {
+        sub: 'citizen-id',
+        role: 'CIUDADANO',
+      }),
+    ).rejects.toThrow('storage unavailable');
+    expect(reportDelete).not.toHaveBeenCalled();
+  });
+
   it('scopes management report lists to their organization and unassigned reports', async () => {
     const findMany = jest
       .fn()
@@ -403,6 +477,75 @@ describe('DenunciasService', () => {
     );
     expect(archivedAt?.gte.getTime()).toBeLessThanOrEqual(
       Date.now() - 90 * 24 * 60 * 60 * 1000,
+    );
+  });
+
+  it('includes public comments in the management queue, excluding internal comments', async () => {
+    const findMany = createManagementQueueMock();
+    const service = new DenunciasService({
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ entityName: 'OSE' }),
+      },
+      report: { findMany },
+    } as unknown as PrismaService);
+
+    await service.managementQueue({ sub: 'staff-id', role: 'FUNCIONARIO' });
+
+    const query = findMany.mock.calls[0]?.[0];
+    expect(query?.include.comments.where).toEqual({ isInternal: false });
+    expect(query?.include.comments.orderBy).toEqual({ createdAt: 'asc' });
+  });
+
+  it('rejects comments created by citizens', async () => {
+    const service = new DenunciasService({
+      report: { findUnique: jest.fn() },
+      comment: { create: jest.fn() },
+    } as unknown as PrismaService);
+
+    await expect(
+      service.addComment(
+        reportId,
+        { sub: 'citizen-id', role: 'CIUDADANO' },
+        { content: 'Intento de comentario ciudadano.' },
+      ),
+    ).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
+  it('lets a regular funcionario reply with a public comment', async () => {
+    const createComment = jest.fn().mockResolvedValue({ id: 'comment-id' });
+    const service = new DenunciasService({
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ entityName: 'OSE' }),
+      },
+      report: {
+        findUnique: jest.fn().mockResolvedValue({
+          reporterId: 'citizen-id',
+          entityName: 'OSE',
+          type: 'URBANO',
+          title: 'Pérdida de agua',
+          category: { name: 'Saneamiento' },
+        }),
+      },
+      comment: { create: createComment },
+    } as unknown as PrismaService);
+
+    await service.addComment(
+      reportId,
+      { sub: 'staff-id', role: 'FUNCIONARIO' },
+      { content: 'Estamos trabajando en el reporte.' },
+    );
+
+    expect(createComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          content: 'Estamos trabajando en el reporte.',
+          isInternal: false,
+          reportId,
+          userId: 'staff-id',
+        },
+      }),
     );
   });
 
@@ -598,6 +741,25 @@ describe('DenunciasService', () => {
       service.managementHistory({ sub: 'citizen-id', role: 'CIUDADANO' }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(findHistory).not.toHaveBeenCalled();
+  });
+
+  it('allows superadmins to see status history across all organizations', async () => {
+    const findHistory = jest.fn().mockResolvedValue([]);
+    const findManagementEntity = jest.fn();
+    const service = new DenunciasService({
+      reportHistory: { findMany: findHistory },
+      user: { findUnique: findManagementEntity },
+    } as unknown as PrismaService);
+
+    await service.managementHistory({
+      sub: 'superadmin-id',
+      role: 'SUPERADMINISTRADOR',
+    });
+
+    expect(findHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ where: {} }),
+    );
+    expect(findManagementEntity).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -813,7 +975,9 @@ describe('DenunciasService', () => {
   });
 
   it('filters the public map by report category', async () => {
-    const queryRaw = jest.fn().mockResolvedValue([]);
+    const queryRaw = jest
+      .fn<Promise<unknown[]>, [Prisma.Sql]>()
+      .mockResolvedValue([]);
     const reportCount = jest.fn().mockResolvedValue(0);
     const service = new DenunciasService({
       report: { count: reportCount },
@@ -827,12 +991,9 @@ describe('DenunciasService', () => {
       'Limpieza',
       'Saneamiento',
     ]);
-    expect(queryRaw).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sql: expect.stringContaining('AND category."name" ='),
-        values: expect.arrayContaining(['Infraestructura']),
-      }),
-    );
+    const query = queryRaw.mock.calls[0]?.[0];
+    expect(query?.sql).toContain('AND category."name" =');
+    expect(query?.values).toContain('Infraestructura');
   });
 
   it('rejects categories that are unavailable on the public map', async () => {

@@ -75,7 +75,15 @@ El desafío se solicita al crear una cuenta, entrar como visitante y enviar cada
 ## Seguridad antes de recibir denuncias reales
 
 - No uses las cuentas ni contraseñas de demostración en producción. Crea cuentas administrativas nuevas con contraseñas únicas.
-- Para habilitar gestión, registra primero tu propia cuenta y cambia solo esa cuenta a `ADMINISTRADOR` desde la consola SQL privada de Neon: `UPDATE "User" SET role = 'ADMINISTRADOR' WHERE email = 'tu-correo@example.com' AND role = 'CIUDADANO';`. Confirma que la consulta afectó exactamente una fila y luego inicia sesión en el portal de gestión.
+- Antes de habilitar el servicio, un operador autorizado debe promover desde la consola SQL privada una cuenta previamente registrada a `SUPERADMINISTRADOR` y otra a `FUNCIONARIO_ADMINISTRADOR` (asignando también el organismo de esta última). Usa los roles válidos del enum y confirma que cada consulta afecta exactamente una fila. El superadministrador entra por `/superadmin/login` y revisa solicitudes; no crea cuentas desde el panel. El administrador de funcionario crea solicitudes para su organismo y el superadministrador las aprueba o rechaza.
+
+  ```sql
+  UPDATE "User" SET role = 'SUPERADMINISTRADOR'
+  WHERE LOWER(email) = LOWER('superadmin@example.com') AND role = 'CIUDADANO';
+
+  UPDATE "User" SET role = 'FUNCIONARIO_ADMINISTRADOR', "entityName" = 'Organismo'
+  WHERE LOWER(email) = LOWER('funcionario-admin@example.com') AND role = 'CIUDADANO';
+  ```
 - Guarda credenciales solo en los paneles de los proveedores; nunca en el repositorio, código frontend o mensajes.
 - Activa MFA en las cuentas de GitHub, Cloudflare, Render y Neon; limita quién administra el proyecto.
 - Configura una política de privacidad, retención y eliminación de denuncias/evidencias, y confirma que el proveedor y la ubicación de datos cumplen los requisitos legales aplicables.

@@ -8,15 +8,18 @@ import {
   IsString,
   IsUUID,
   IsBoolean,
+  MaxLength,
 } from 'class-validator';
 
 export class CreateReportDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   title!: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(500)
   description!: string;
 
   @IsEnum(ReportType)
@@ -30,10 +33,12 @@ export class CreateReportDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(255)
   address?: string;
 
   @IsString()
   @IsOptional()
+  @MaxLength(255)
   reference?: string;
 
   @IsString()
@@ -56,10 +61,12 @@ export class CreateReportDto {
 export class UpdateReportDto {
   @IsString()
   @IsOptional()
+  @MaxLength(120)
   title?: string;
 
   @IsString()
   @IsOptional()
+  @MaxLength(500)
   description?: string;
 
   @IsEnum(ReportStatus)
@@ -72,10 +79,12 @@ export class UpdateReportDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(255)
   address?: string;
 
   @IsString()
   @IsOptional()
+  @MaxLength(255)
   reference?: string;
 
   @IsBoolean()

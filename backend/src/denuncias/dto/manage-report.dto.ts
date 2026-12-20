@@ -1,10 +1,5 @@
 import { ReportStatus } from '@prisma/client';
-import {
-  IsDefined,
-  IsEnum,
-  IsUUID,
-  ValidateIf,
-} from 'class-validator';
+import { IsDefined, IsEnum, IsUUID, ValidateIf } from 'class-validator';
 
 export enum RejectionReason {
   DUPLICATE = 'DUPLICATE',
@@ -20,9 +15,9 @@ export class ManageReportDto {
   @IsDefined()
   @IsEnum(RejectionReason)
   rejectionReason?: RejectionReason;
-  }
+}
 
-  export class AssignReportDto {
-    @IsUUID()
-    assigneeId!: string;
-  }
+export class AssignReportDto {
+  @IsUUID()
+  assigneeId!: string;
+}

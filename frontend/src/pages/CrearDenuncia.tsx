@@ -522,6 +522,7 @@ function CrearDenuncia() {
             type="text"
             placeholder="Ej: Av. Italia 2450, esquina Propios"
             value={ubicacion}
+            maxLength={255}
             onChange={(e) => {
               const value = e.target.value
               ubicacionDesdeMapaRef.current = ''
